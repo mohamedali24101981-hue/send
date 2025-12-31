@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jana Chat</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #e3f2fd; margin: 0; overflow: hidden; height: 100vh; }
+        
+        /* شاشة تسجيل الاسم */
+        #login-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #bbdefb; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
+        #login-screen input { padding: 12px; border-radius: 20px; border: 2px solid #64b5f6; width: 80%; max-width: 300px; text-align: center; font-size: 16px; outline: none; margin-bottom: 15px; }
+        #login-screen button { padding: 10px 30px; border-radius: 20px; border: none; background: #ff4081; color: white; cursor: pointer; font-weight: bold; }
+
+        /* واجهة الشات */
+        #chat-container { display: none; flex-direction: column; height: 100vh; position: relative; }
+        
+        header { background: #90caf9; color: #1565c0; padding: 10px; text-align: center; font-weight: bold; border-bottom: 1px solid #64b5f6; }
+        
+        /* كلمة Jana في نص الشاشة */
+        #watermark { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 40px; color: #f48fb1; font-weight: bold; opacity: 0.5; z-index: 0; pointer-events: none; white-space: nowrap; }
+
+        #chat-window { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; padding-bottom: 80px; z-index: 1; }
+        
+        .message { background: white; padding: 8px 12px; border-radius: 15px; max-width: 75%; box-shadow: 0 1px 2px rgba(0,0,0,0.1); word-wrap: break-word; align-self: flex-start; border: 1px solid #bbdefb; }
+        .mine { align-self: flex-end; background: #bbdefb; border: none; }
+        .sender-name { font-size: 10px; color: #1565c0; font-weight: bold; display: block; margin-bottom: 2px; }
+
+        /* شريط الإرسال الثابت في الأسفل */
+        .input-area { position: fixed; bottom: 0; left: 0; width: 100%; background: #90caf9; padding: 10px; display: flex; gap: 8px; align-items: center; border-top: 1px solid #64b5f6; z-index: 10; }
+        input#msgInput { flex: 1; padding: 12px 15px; border: none; border-radius: 25px; outline: none; font-size: 14px; background: white; }
+        button#sendBtn { background: none; border: none; font-size: 30px; color: #ff4081; cursor: pointer; padding: 0; line-height: 1; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <input type="text" id="userNameInput" placeholder="اكتب اسمك">
+    <button id="startBtn">دخول</button>
+</div>
+
+<div id="chat-container">
+    <header id="headerTitle">دردشة</header>
+    <div id="watermark">jana ❤️</div>
+    <div id="chat-window"></div>
+    
+    <div class="input-area">
+        <input type="text" id="msgInput" placeholder="موافقة ولا لا؟" autocomplete="off">
+        <button id="sendBtn">❤️</button>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, push, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyA5vhxSWYqJilJbYXsjcySKiLMUq-u2wgw",
+        authDomain: "send-b5420.firebaseapp.com",
+        databaseURL: "https://send-b5420-default-rtdb.firebaseio.com",
+        projectId: "send-b5420",
+        storageBucket: "send-b5420.firebasestorage.app",
+        messagingSenderId: "8885010874",
+        appId: "1:8885010874:web:c989443073ed85dc7b5d83",
+        measurementId: "G-WCBFKMSCG3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    let currentUser = "";
+    const chatRef = ref(db, 'jana_private_chat');
+
+    const startBtn = document.getElementById('startBtn');
+    const loginScreen = document.getElementById('login-screen');
+    const chatContainer = document.getElementById('chat-container');
+    const userNameInput = document.getElementById('userNameInput');
+    const msgInput = document.getElementById('msgInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const chatWindow = document.getElementById('chat-window');
+
+    startBtn.onclick = () => {
+        const name = userNameInput.value.trim();
+        if (name) {
+            currentUser = name;
+            loginScreen.style.display = 'none';
+            chatContainer.style.display = 'flex';
+        }
+    };
+
+    function sendMessage() {
+        const text = msgInput.value.trim();
+        if (text !== "") {
+            const newMessageRef = push(chatRef);
+            set(newMessageRef, {
+                sender: currentUser,
+                body: text,
+                timestamp: Date.now()
+            });
+            msgInput.value = "";
+        }
+    }
+
+    sendBtn.onclick = sendMessage;
+    msgInput.onkeydown = (e) => { if (e.key === "Enter") sendMessage(); };
+
+    onValue(chatRef, (snapshot) => {
+        chatWindow.innerHTML = "";
+        snapshot.forEach((childSnapshot) => {
+            const data = childSnapshot.val();
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message' + (data.sender === currentUser ? ' mine' : '');
+            msgDiv.innerHTML = `<span class="sender-name">${data.sender}</span>${data.body}`;
+            chatWindow.appendChild(msgDiv);
+        });
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+    });
+</script>
+
+</body>
+</html>
